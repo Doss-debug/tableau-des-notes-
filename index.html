@@ -1,0 +1,361 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gestion des Notes - Automatisé</title>
+    <style>
+        /* CSS pour un style propre et lisible */
+        body {
+            font-family: Arial, sans-serif;
+            margin: 20px;
+            background-color: #f4f4f9;
+        }
+        .header-info {
+            background-color: #fff;
+            padding: 20px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+        .header-info h1 {
+            color: hotpink; /* Couleur rose pour le nom du collège */
+            text-align: center;
+            margin: 0;
+            text-transform: uppercase; /* Mettre en majuscules */
+        }
+        .details {
+            display: flex;
+            justify-content: space-around;
+            flex-wrap: wrap;
+            margin-top: 15px;
+            gap: 15px;
+        }
+        .details div {
+            display: flex;
+            flex-direction: column;
+        }
+        .details label {
+            margin-bottom: 5px;
+            color: #555;
+            font-size: 14px;
+        }
+        .details input, .details select {
+            padding: 8px;
+            border: 1px solid #ccc;
+            border-radius: 4px;
+            font-size: 16px;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-bottom: 20px;
+            background-color: #fff;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+        th, td {
+            border: 1px solid #ddd;
+            padding: 10px;
+            text-align: center;
+        }
+        thead th {
+             background-color: #4a5a70;
+             color: white;
+        }
+        tr:nth-child(even) {
+            background-color: #f2f2f2;
+        }
+        td[contenteditable="true"] {
+             background-color: #fffacd; /* Jaune clair pour les cellules modifiables */
+             cursor: pointer;
+        }
+        /* Style pour les cellules calculées automatiquement */
+        .calculated {
+            font-weight: bold;
+            background-color: #e9ecef;
+            color: #333;
+        }
+        .controls {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+            padding: 10px;
+            background-color: #fff;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+        button, .download-btn {
+            background-color: #28a745;
+            color: white;
+            border: none;
+            padding: 10px 15px;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 16px;
+        }
+        button:hover, .download-btn:hover {
+            background-color: #218838;
+        }
+        .download-options {
+            position: relative;
+            display: inline-block;
+        }
+        .download-content {
+            display: none;
+            position: absolute;
+            background-color: #f1f1f1;
+            min-width: 160px;
+            box-shadow: 0px 8px 16px 0px rgba(0,0,0,0.2);
+            z-index: 1;
+        }
+        .download-content a { color: black; padding: 12px 16px; text-decoration: none; display: block; }
+        .download-content a:hover { background-color: #ddd; }
+        .show { display:block; }
+    </style>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.23/jspdf.plugin.autotable.min.js"></script>
+</head>
+<body>
+
+    <header class="header-info">
+        <h1>Collège Privé Ste Lucie</h1>
+        <div class="details">
+            <div>
+                <label for="annee-scolaire">Année Scolaire :</label>
+                <input type="text" id="annee-scolaire" placeholder="Ex: 2024-2025">
+            </div>
+            <div>
+                <label for="nom-prof">Nom du Professeur :</label>
+                <input type="text" id="nom-prof" placeholder="Entrez votre nom">
+            </div>
+            <div>
+                <label for="matiere">Matière :</label>
+                <select id="matiere">
+                    <option>Français</option>
+                    <option>Histoire Géographie</option>
+                    <option>Mathématiques</option>
+                    <option>PCT</option>
+                    <option>Anglais</option>
+                    <option>Espagnol</option>
+                    <option>SVT</option>
+                    <option>EPS</option>
+                    <option>Autres</option>
+                </select>
+            </div>
+        </div>
+    </header>
+
+    <div class="controls">
+        <button onclick="ajouterEleve()">Ajouter un élève</button>
+        <div class="download-options">
+            <button onclick="toggleDropdown()" class="download-btn">Télécharger</button>
+            <div id="myDropdown" class="download-content">
+                <a href="#" onclick="exportToCSV('notes.csv')">Format CSV</a>
+                <a href="#" onclick="exportToPDF()">Format PDF</a>
+                <a href="#" onclick="exportToWord('notes.doc')">Format Word</a>
+            </div>
+        </div>
+    </div>
+
+    <table id="tableNotes">
+        <thead>
+            <tr>
+                <th rowspan="2">Nom et prénoms</th>
+                <th colspan="4">Interrogations</th>
+                <th colspan="2">Devoirs</th>
+                <th rowspan="2">Moyenne</th>
+                <th rowspan="2">Rang</th>
+            </tr>
+            <tr>
+                <th>In-1-1</th>
+                <th>In-1-2</th>
+                <th>In-1-3</th>
+                <th>In-1-4</th>
+                <th>D-1-1</th>
+                <th>D-1-2</th>
+            </tr>
+        </thead>
+        <tbody>
+            </tbody>
+    </table>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            ajouterEleve(); // Ajouter une première ligne vide au démarrage
+        });
+
+        function ajouterEleve() {
+            const tableBody = document.getElementById('tableNotes').getElementsByTagName('tbody')[0];
+            const newRow = tableBody.insertRow();
+
+            // Créer les cellules
+            const cellNom = newRow.insertCell();
+            cellNom.setAttribute('contenteditable', 'true');
+
+            // Cellules pour les 6 notes
+            for (let i = 0; i < 6; i++) {
+                let cell = newRow.insertCell();
+                cell.setAttribute('contenteditable', 'true');
+                // Chaque fois qu'une note est modifiée, on recalcule tout
+                cell.addEventListener('input', recalculerToutesLesLignes);
+            }
+
+            // Cellule pour la Moyenne (non modifiable)
+            const cellMoyenne = newRow.insertCell();
+            cellMoyenne.classList.add('calculated');
+
+            // Cellule pour le Rang (non modifiable)
+            const cellRang = newRow.insertCell();
+            cellRang.classList.add('calculated');
+        }
+
+        function recalculerToutesLesLignes() {
+            const tableBody = document.getElementById('tableNotes').getElementsByTagName('tbody')[0];
+            const rows = tableBody.rows;
+            let elevesData = [];
+
+            // 1. Calculer la moyenne de chaque élève
+            for (let i = 0; i < rows.length; i++) {
+                const row = rows[i];
+                const cells = row.cells;
+                let somme = 0;
+                let nombreDeNotes = 0;
+
+                // On prend les notes des cellules 1 à 6
+                for (let j = 1; j <= 6; j++) {
+                    const note = parseFloat(cells[j].innerText.replace(',', '.')); // Remplace virgule par point
+                    if (!isNaN(note)) {
+                        somme += note;
+                        nombreDeNotes++;
+                    }
+                }
+
+                const moyenne = (nombreDeNotes > 0) ? (somme / nombreDeNotes) : 0;
+                cells[7].innerText = moyenne.toFixed(2); // Afficher la moyenne dans la 8ème cellule (index 7)
+
+                elevesData.push({ row: row, moyenne: moyenne });
+            }
+
+            // 2. Trier les élèves par moyenne (ordre décroissant)
+            elevesData.sort((a, b) => b.moyenne - a.moyenne);
+
+            // 3. Assigner les rangs
+            for (let i = 0; i < elevesData.length; i++) {
+                let rang;
+                // Gérer les égalités : si la moyenne est la même que celle de l'élève précédent, le rang est le même.
+                if (i > 0 && elevesData[i].moyenne === elevesData[i - 1].moyenne) {
+                    rang = elevesData[i - 1].row.cells[8].innerText;
+                } else {
+                    const rangNum = i + 1;
+                    rang = (rangNum === 1) ? "1er" : `${rangNum}ème`;
+                }
+                elevesData[i].row.cells[8].innerText = rang; // Mettre à jour le rang dans la 9ème cellule (index 8)
+            }
+        }
+        
+        /* --- GESTION DU TÉLÉCHARGEMENT (CODE COMPLET) --- */
+
+        // 1. Export vers CSV
+        function exportToCSV(filename) {
+            let csv = [];
+            const rows = document.querySelectorAll("#tableNotes tr");
+            
+            for (const row of rows) {
+                const cols = row.querySelectorAll("td, th");
+                const rowData = [];
+                for (const col of cols) {
+                    // Pour éviter les problèmes avec les virgules dans le texte, on met le texte entre guillemets
+                    rowData.push(`"${col.innerText}"`); 
+                }
+                csv.push(rowData.join(","));
+            }
+
+            downloadCSV(csv.join("\n"), filename);
+        }
+
+        function downloadCSV(csv, filename) {
+            const csvFile = new Blob(["\uFEFF" + csv], { type: "text/csv;charset=utf-8;" }); // Ajout de \uFEFF pour l'encodage correct dans Excel
+            const downloadLink = document.createElement("a");
+            downloadLink.download = filename;
+            downloadLink.href = window.URL.createObjectURL(csvFile);
+            downloadLink.style.display = "none";
+            document.body.appendChild(downloadLink);
+            downloadLink.click();
+            document.body.removeChild(downloadLink);
+        }
+        
+        // 2. Export vers PDF
+        function exportToPDF() {
+            const { jsPDF } = window.jspdf;
+            const doc = new jsPDF();
+
+            // Ajout des informations de l'en-tête au PDF
+            const anneeScolaire = document.getElementById('annee-scolaire').value;
+            const nomProf = document.getElementById('nom-prof').value;
+            const matiere = document.getElementById('matiere').value;
+            
+            doc.text("COLLÈGE PRIVÉ STE LUCIE", 14, 15);
+            doc.setFontSize(12);
+            doc.text(`Année Scolaire: ${anneeScolaire || 'Non spécifiée'}`, 14, 22);
+            doc.text(`Professeur: ${nomProf || 'Non spécifié'}`, 14, 29);
+            doc.text(`Matière: ${matiere}`, 14, 36);
+
+            doc.autoTable({ 
+                html: '#tableNotes',
+                startY: 40 // On commence le tableau plus bas pour laisser de la place à l'en-tête
+            });
+
+            doc.save('notes.pdf');
+        }
+
+        // 3. Export vers Word
+        function exportToWord(filename) {
+            let header = "<html xmlns:o='urn:schemas-microsoft-com:office:office' "+
+                "xmlns:w='urn:schemas-microsoft-com:office:word' "+
+                "xmlns='http://www.w3.org/TR/REC-html40'>"+
+                "<head><meta charset='utf-8'><title>Export HTML to Word</title></head><body>";
+            
+            // Ajout des informations de l'en-tête au document Word
+            const anneeScolaire = document.getElementById('annee-scolaire').value;
+            const nomProf = document.getElementById('nom-prof').value;
+            const matiere = document.getElementById('matiere').value;
+
+            const headerInfo = `
+                <h1 style='color:hotpink;'>COLLÈGE PRIVÉ STE LUCIE</h1>
+                <p><b>Année Scolaire:</b> ${anneeScolaire || 'Non spécifiée'}</p>
+                <p><b>Professeur:</b> ${nomProf || 'Non spécifié'}</p>
+                <p><b>Matière:</b> ${matiere}</p>
+                <br>
+            `;
+
+            let footer = "</body></html>";
+            let sourceHTML = header + headerInfo + document.getElementById("tableNotes").outerHTML + footer;
+            
+            const source = 'data:application/vnd.ms-word;charset=utf-8,' + encodeURIComponent(sourceHTML);
+            const fileDownload = document.createElement("a");
+            document.body.appendChild(fileDownload);
+            fileDownload.href = source;
+            fileDownload.download = filename;
+            fileDownload.click();
+            document.body.removeChild(fileDownload);
+        }
+
+        // Gérer le menu déroulant du bouton de téléchargement
+        function toggleDropdown() {
+            document.getElementById("myDropdown").classList.toggle("show");
+        }
+
+        window.onclick = function(event) {
+            if (!event.target.matches('.download-btn')) {
+                const dropdowns = document.getElementsByClassName("download-content");
+                for (let i = 0; i < dropdowns.length; i++) {
+                    let openDropdown = dropdowns[i];
+                    if (openDropdown.classList.contains('show')) {
+                        openDropdown.classList.remove('show');
+                    }
+                }
+            }
+        }
+    </script>
+</body>
+  </html>
